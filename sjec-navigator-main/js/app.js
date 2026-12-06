@@ -1381,15 +1381,23 @@
     add('campus', 'Campus: hostels, guest house, amphitheatre, gate & every building');
     B.blocks.filter((bk) => bk.indoor).forEach((bk) => bk.floors.forEach((c) => add(`${bk.id}|${c}`, `${bk.short} · ${floorLabel(c, bk.id)}`)));
   } else B.floors.forEach((F) => { const o = document.createElement('option'); o.value = F.code; o.textContent = floorLabel(F.code); qrFloor.appendChild(o); });
+  // 127.0.0.1 / localhost only mean "this device": a phone that scans a QR pointing there tries to open ITSELF
+  // and gets ERR_CONNECTION_REFUSED. Prefer the configured public address (brand.qrBase) whenever we are on loopback.
+  const isLoopback = (u) => { try { return /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[?::1\]?)$/i.test(new URL(u, location.href).hostname); } catch (e) { return false; } };
   const defaultBase = (() => {
     try {
-      if (/^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent/.test(location.host)) return location.origin + location.pathname;
+      if (/^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent/.test(location.host)) {
+        if (!isLoopback(location.href) || !BR.qrBase) return location.origin + location.pathname;
+      }
     } catch (e) { /* ignore */ }
     return BR.qrBase || 'https://athithijain21.github.io/HospiNavi/';
   })();
   $('qrBase').value = defaultBase;
+  const qrWarn = $('qrWarn');
+  const checkQrBase = () => { if (qrWarn) qrWarn.hidden = !isLoopback($('qrBase').value.trim() || defaultBase); };
   function renderQR(onlyId) {
     const grid = $('qrGrid'); grid.innerHTML = '';
+    checkQrBase();
     const base = $('qrBase').value.trim() || defaultBase;
     const v = qrFloor.value, [vb, vc] = v.split('|');
     const pick = !B.blocks ? (p) => p.floor === v
@@ -1414,7 +1422,7 @@
   $('sheetClose').onclick = () => { $('sheet').hidden = true; };
   $('qrPrint').onclick = () => window.print();
   $('sheet').onclick = (e) => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
-  qrFloor.onchange = () => renderQR(); $('qrBase').onchange = () => renderQR();
+  qrFloor.onchange = () => renderQR(); $('qrBase').onchange = () => renderQR(); $('qrBase').oninput = checkQrBase;
 
   const unverified = places.filter((p) => p.verify && !p.id.includes('@') && !p.id.includes('~')).length;
   const nRooms = places.filter((p) => !p.id.includes('~') && !p.landmark).length;

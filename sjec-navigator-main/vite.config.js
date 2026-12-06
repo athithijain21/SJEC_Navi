@@ -17,6 +17,7 @@ const copyApplicationAssets = () => ({
 
 export default defineConfig({
   root: '.',
+  base: './',
   publicDir: false,
   plugins: [copyApplicationAssets()],
   server: {
